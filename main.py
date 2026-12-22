@@ -32,12 +32,30 @@ def find_asset():
     raise FileNotFoundError("cat.jpg not found beside main.py")
 
 
+def jpeg_dimensions(data):
+    """Read (width, height) from the first JPEG start-of-frame segment."""
+    pos = 2
+    while pos + 9 < len(data):
+        if data[pos] != 0xFF:
+            raise ValueError("asset is not a whole JPEG")
+        marker = data[pos + 1]
+        if marker in (0xC0, 0xC1, 0xC2):
+            height = int.from_bytes(data[pos + 5:pos + 7], "big")
+            width = int.from_bytes(data[pos + 7:pos + 9], "big")
+            return width, height
+        length = int.from_bytes(data[pos + 2:pos + 4], "big")
+        pos += 2 + length
+    raise ValueError("asset has no JPEG frame header")
+
+
 def check_jpeg(data):
-    """Refuse anything that is not a whole JPEG within the gate size."""
+    """Refuse anything that is not a whole 1024x1024 JPEG in gate size."""
     if len(data) == 0 or len(data) > MAX_BYTES:
         raise ValueError("asset size %d outside gate" % len(data))
     if data[:2] != b"\xff\xd8" or data[-2:] != b"\xff\xd9":
         raise ValueError("asset is not a whole JPEG")
+    if jpeg_dimensions(data) != (1024, 1024):
+        raise ValueError("asset is not 1024x1024")
 
 
 def main():
